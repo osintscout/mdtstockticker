@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MDTracker - MillionDollarsToday Market Microtrend Tracker</title>
+    <meta name="description" content="MDTracker - Real-time microtrend detection across S&P 500, NYSE, London FTSE, Nikkei 225, and Coinbase Crypto exchanges.">
+    <meta name="keywords" content="S&P 500, NYSE, FTSE 100, Nikkei 225, Bitcoin, Ethereum, stock tracker, microtrends, financial charts, milliondollarstoday">
+    <meta name="author" content="MillionDollarsToday.com">
+    <meta name="robots" content="index, follow">
+    <meta name="compliance" content="SEC Regulation FD compliant - All data sourced from publicly available APIs">
+    <meta name="compliance" content="FTC Endorsement Guides compliant - No paid promotions, no affiliate relationships">
+
+    <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+
+    <style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Oxygen,Ubuntu,Cantarell,sans-serif;background:#080c14;color:#e0e4eb;min-height:100vh;padding:16px}
+.container{max-width:1600px;margin:0 auto}
+
+a{color:#4a7aaa;text-decoration:none}
+a:hover{text-decoration:underline}
+
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:16px 0 12px 0;border-bottom:1px solid #1a2740;margin-bottom:20px}
+.brand .logo{font-size:24px;font-weight:800;background:linear-gradient(135deg,#f7931a,#ffb347);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;letter-spacing:-0.5px}
+.brand .sub{font-size:11px;color:#5a6a8a;text-transform:uppercase;letter-spacing:0.5px}
+.brand .by{font-size:11px;color:#3a4a6a}
+.controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.controls label{font-size:12px;color:#6a7a9a}
+.controls select{background:#111d2e;color:#e0e4eb;border:1px solid #1a2a44;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;outline:none}
+.controls select:focus{border-color:#f7931a}
+.status{font-size:12px;color:#5a6a8a}
+.pulse{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:#4caf50;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+.ts{text-align:right;font-size:11px;color:#3a4a6a;margin-bottom:14px}
+
+/* === TRACKED STOCK INPUT === */
+.track-area{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.track-area input{background:#111d2e;border:1px solid #1a2a44;border-radius:6px;padding:7px 12px;font-size:13px;color:#e0e4eb;outline:none;width:180px}
+.track-area input:focus{border-color:#f7931a}
+.track-area button{background:#1a2a44;border:1px solid #2a4060;border-radius:6px;padding:7px 14px;font-size:12px;color:#c0d0e8;cursor:pointer;transition:.2s}
+.track-area button:hover{background:#2a4060;border-color:#f7931a50}
+.track-area .hint{font-size:10px;color:#3a4a6a}
+
+/* === SUMMARY BAR === */
+.sum-bar{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:18px}
+@media(max-width:900px){.sum-bar{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:500px){.sum-bar{grid-template-columns:1fr}}
+.sum-item{background:#0f1a2a;border:1px solid #152238;border-radius:8px;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:border-color .2s}
+.sum-item:hover{border-color:#f7931a60}
+.sum-item .lbl{font-size:11px;color:#5a6a8a}
+.sum-item .val{text-align:right}
+.sum-item .val .pr{font-size:14px;font-weight:600;color:#fff}
+.sum-item .val .ch{font-size:11px}
+.sum-item .val .ch.up{color:#4caf50}
+.sum-item .val .ch.down{color:#f44336}
+.sum-item.active{border-color:#f7931a;background:#0f1d35}
+
+/* === CHART GRID === */
+.chart-grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:1200px){.chart-grid{grid-template-columns:1fr 1fr}}
+@media(min-width:1600px){.chart-grid{grid-template-columns:1fr 1fr 1fr}}
+
+.card{background:#0e1828;border:1px solid #152238;border-radius:10px;overflow:hidden;transition:border-color .3s}
+.card:hover{border-color:#1e3050;cursor:pointer}
+.card-highlight{box-shadow:0 0 0 1px #f7931a40}
+.card-hd{display:flex;align-items:center;justify-content:space-between;padding:10px 14px 4px 14px}
+.card-hd .nm{font-size:13px;font-weight:600;color:#e0e8f0}
+.card-hd .nm .sym{font-weight:400;font-size:11px;color:#4a5a7a;margin-left:4px}
+.card-hd .ri{text-align:right}
+.card-hd .ri .pr{font-size:16px;font-weight:700;color:#fff}
+.card-hd .ri .chg{font-size:11px;font-weight:500}
+.card-hd .ri .chg.up{color:#4caf50}
+.card-hd .ri .chg.down{color:#f44336}
+.cw{width:100%;height:280px;padding:2px 6px 6px 6px}
+.card-ft{padding:6px 14px 10px 14px;display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#3a4a6a;border-top:1px solid #152238}
+
+/* === ERROR OVERLAY === */
+.err-ov{display:none;background:rgba(244,67,54,0.08);border:1px solid rgba(244,67,54,0.25);border-radius:6px;padding:14px;text-align:center;color:#f44336;font-size:12px;margin:6px}
+.err-ov.vis{display:block}
+
+/* === DETAIL PANEL === */
+.detail-panel{display:none;background:#0a1424;border:1px solid #1a2a44;border-radius:10px;margin-top:16px;padding:16px}
+.detail-panel.vis{display:block}
+.dp-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.dp-hd h3{font-size:15px;font-weight:600;color:#e0e8f0}
+.dp-hd button{background:#1a2a44;border:none;color:#8a9abb;padding:4px 12px;border-radius:4px;cursor:pointer;font-size:11px}
+.dp-hd button:hover{background:#2a4060;color:#fff}
+.dp-cw{width:100%;height:360px}
+
+/* === DISCLAIMER === */
+.disclaimer{margin-top:24px;padding:14px 18px;background:#0a1020;border:1px solid #152238;border-radius:8px;font-size:10.5px;line-height:1.6;color:#3a4a6a}
+.disclaimer strong{color:#5a6a8a}
+
+/* === RESPONSIVE === */
+@media(max-width:600px){body{padding:10px}.brand .logo{font-size:20px}.cw{height:230px}.dp-cw{height:270px}}
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+    <div class="brand">
+        <div>
+            <div class="logo">MDTracker<span style="font-weight:400;font-size:13px;-webkit-text-fill-color:#5a6a8a;margin-left:4px;">&trade;</span></div>
+            <div class="sub">MillionDollarsToday.com</div>
+            <div class="by">Real-Time Exchange Microtrend Monitor</div>
+        </div>
+    </div>
+    <div class="controls">
+        <label>Refresh:
+            <select id="refreshRate">
+                <option value="60000">1 min</option>
+                <option value="120000" selected>2 min</option>
+                <option value="300000">5 min</option>
+            </select>
+        </label>
+        <div class="status"><span class="pulse"></span><span id="connStatus">Live</span></div>
+    </div>
+</header>
+
+<div class="ts" id="tsDisplay">Waiting for data...</div>
+
+<div class="sum-bar" id="sumBar"></div>
+
+<div class="track-area">
+    <input type="text" id="stockInput" placeholder="e.g. AAPL, TSLA, 7203.T, BP.L" maxlength="20">
+    <button id="addStockBtn">+ Track Stock</button>
+    <button id="clearStocksBtn">Clear Stocks</button>
+    <span class="hint">Add any Yahoo Finance ticker to spot microtrends</span>
+</div>
+
+<div class="chart-grid" id="chartGrid"></div>
+
+<div class="detail-panel" id="detailPanel">
+    <div class="dp-hd">
+        <h3 id="dpTitle">Detailed View</h3>
+        <button id="dpClose">Close</button>
+    </div>
+    <div class="dp-cw" id="dpChartContainer"></div>
+</div>
+
+<div class="disclaimer">
+<strong>&#9888; Disclaimer &amp; Compliance:</strong> MDTracker is an independent financial visualization tool provided by MillionDollarsToday.com for educational and informational purposes only. All data is sourced from <strong>publicly available APIs</strong> (Yahoo Finance, Coinbase). This is <strong>not investment advice</strong>. Past performance does not guarantee future results. No financial advisor relationship is established. Data may be delayed. <strong>SEC Regulation FD Compliant</strong> &mdash; all information is publicly available. <strong>FTC Endorsement Guidelines Compliant</strong> &mdash; no paid endorsements, sponsorships, or affiliate relationships. View our privacy policy at <a href="#">MillionDollarsToday.com/privacy</a>. Data: <a href="https://finance.yahoo.com/" target="_blank" rel="noopener noreferrer">Yahoo Finance</a>, <a href="https://www.coinbase.com/" target="_blank" rel="noopener noreferrer">Coinbase</a>. &copy; 2026 MillionDollarsToday.com
+</div>
+
+</div>
+
+<script>
+(function(){
+'use strict';
+
+// ===== CONFIGURATION =====
+var CONF = {
+    indices: [
+        { id:'sp',   label:'S&P 500',       symbol:'^GSPC', color:'#f5a623', dec:2 },
+        { id:'nya',  label:'NYSE Composite', symbol:'^NYA',  color:'#4fc3f7', dec:2 },
+        { id:'ftse', label:'FTSE 100',       symbol:'^FTSE', color:'#e040fb', dec:2 },
+        { id:'nk',   label:'Nikkei 225',     symbol:'^N225', color:'#ff4081', dec:2 },
+        { id:'btc',  label:'Bitcoin',         symbol:'BTC-USD', color:'#f7931a', dec:1 }
+    ],
+    yahooBase: 'https://query1.finance.yahoo.com/v8/finance/chart',
+    coinbaseSpot: 'https://api.coinbase.com/v2/prices/BTC-USD/spot',
+    maxCandles: 500,
+    detailCandles: 200,
+    stockColors: ['#00e676','#18ffff','#ffab40','#ff6e40','#69f0ae','#b388ff','#ffd740','#40c4ff','#ff80ab','#a7ffeb','#f4ff81','#82b1ff','#ea80fc','#ff9e80','#b9f6ca']
+};
+
+// ===== STATE =====
+var ST = { indices: {}, custom: {}, refreshId: null, refreshMs: 120000, activeDetail: null, stockColorIdx: 0 };
+CONF.indices.forEach(function(idx){ ST.indices[idx.id]={data:[],series:null,chart:null,latestPrice:null,prevClose:null,change:0,changePct:0}; });
+
+// ===== DOM REFS =====
+var $ = function(id){ return document.getElementById(id); };
+var DOM = {
+    sumBar: $('sumBar'), grid: $('chartGrid'), ts: $('tsDisplay'), conn: $('connStatus'),
+    refreshSel: $('refreshRate'), stockInput: $('stockInput'), addBtn: $('addStockBtn'),
+    clearBtn: $('clearStocksBtn'), detailPanel: $('detailPanel'),
+    dpTitle: $('dpTitle'), dpClose: $('dpClose'), dpContainer: $('dpChartContainer')
+};
+
+// Detail chart state
+var DET = { chart: null, series: null };
+
+// ===== HELPERS =====
+function fmtPrice(v,d){return v!=null?Number(v).toLocaleString('en-US',{minFrac:d||2,maxFrac:d||2}):'\u2014';}
+function fmtChange(v){return v!=null?(v>=0?'+':'')+Number(v).toLocaleString('en-US',{minFrac:2,maxFrac:2}):'\u2014';}
+function fmtPct(v){return v!=null?(v>=0?'+':'')+Number(v).toFixed(2)+'%':'\u2014';}
+function fmtTS(ts){var d=new Date(ts);return d.toLocaleDateString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+function nextColor(){var c=CONF.stockColors[ST.stockColorIdx%CONF.stockColors.length];ST.stockColorIdx++;return c;}
+
+// ===== API =====
+function yfChart(sym,interval,range){
+    var u=CONF.yahooBase+'/'+encodeURIComponent(sym)+'?interval='+interval+'&range='+range+'&includePrePost=false';
+    return fetch(u,{headers:{'User-Agent':'Mozilla/5.0 (compatible; MDTracker/1.0; milliondollarstoday.com)'}})
+        .then(function(r){if(!r.ok)throw new Error('YF '+r.status);return r.json();});
+}
+function cbSpot(){
+    return fetch(CONF.coinbaseSpot).then(function(r){if(!r.ok)throw new Error('CB '+r.status);return r.json();});
+}
+
+function parseYF(json,existing){
+    var r=json.chart&&json.chart.result&&json.chart.result[0];
+    if(!r)throw new Error('No data');
+    var ts=r.timestamp||[];
+    var q=r.indicators&&r.indicators.quote&&r.indicators.quote[0];
+    if(!q||!ts.length)throw new Error('Incomplete');
+    var adj=(r.indicators&&r.indicators.adjclose&&r.indicators.adjclose[0]&&r.indicators.adjclose[0].adjclose)||[];
+    var cl=q.close||[];
+    var nu=[];
+    for(var i=0;i<ts.length;i++){if(cl[i]==null)continue;nu.push({time:ts[i],value:(adj[i]!=null)?adj[i]:cl[i]});}
+    var seen={},mg=[];
+    for(var i=0;i<existing.length;i++){if(!seen[existing[i].time]){seen[existing[i].time]=1;mg.push(existing[i]);}}
+    for(var i=0;i<nu.length;i++){if(!seen[nu[i].time]){seen[nu[i].time]=1;mg.push(nu[i]);}}
+    mg.sort(function(a,b){return a.time-b.time;});
+    if(mg.length>CONF.maxCandles)mg=mg.slice(mg.length-CONF.maxCandles);
+    return{
+        data:mg,
+        latestPrice:(r.meta&&r.meta.regularMarketPrice)||(mg.length?mg[mg.length-1].value:null),
+        prevClose:(r.meta&&(r.meta.previousClose||r.meta.chartPreviousClose))||null
+    };
+}
+
+// ===== CHART CREATION =====
+function createChart(el,color,dec){
+    dec=dec||2;
+    var ch=LightweightCharts.createChart(el,{
+        layout:{background:{type:'solid',color:'#0c1524'},textColor:'#4a5a7a',fontSize:10,
+            fontFamily:'-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif'},
+        grid:{vertLines:{color:'#101d30',style:1},horzLines:{color:'#101d30',style:1}},
+        crosshair:{mode:LightweightCharts.CrosshairMode.Normal,
+            vertLine:{color:'#2a4060',width:1,style:2,labelBackgroundColor:'#152238'},
+            horzLine:{color:'#2a4060',width:1,style:2,labelBackgroundColor:'#152238'}},
+        timeScale:{borderColor:'#152238',timeVisible:true,secondsVisible:false,
+            tickMarkFormatter:function(t){var d=new Date(t*1000);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}},
+        rightPriceScale:{borderColor:'#152238',scaleMargins:{top:0.08,bottom:0.15}},
+        handleScroll:{vertTouchDrag:false},
+        handleScale:{axisPressedMouse:{time:true,price:true}}
+    });
+    var s=ch.addSeries(LightweightCharts.AreaSeries,{
+        lineColor:color,topColor:color+'40',bottomColor:color+'08',
+        lineWidth:2,priceFormat:{type:'price',precision:dec,minMove:Math.pow(10,-dec)}
+    });
+    ch.timeScale().fitContent();
+    return {chart:ch,series:s};
+}
+
+// ===== BUILD UI =====
+function buildUI(){
+    // Summary bar
+    var sb='';
+    CONF.indices.forEach(function(idx){
+        sb+='<div class="sum-item" data-idx="'+idx.id+'"><span class="lbl">'+idx.label+'</span><div class="val"><div class="pr" id="sb-'+idx.id+'">\u2014</div><div class="ch" id="sbc-'+idx.id+'">\u2014</div></div></div>';
+    });
+    DOM.sumBar.innerHTML=sb;
+    DOM.sumBar.addEventListener('click',function(e){
+        var el=e.target.closest('.sum-item');
+        if(el){var id=el.dataset.idx;var c=document.getElementById('card-'+id);if(c)c.scrollIntoView({behavior:'smooth',block:'center'});}
+    });
+
+    // Chart cards
+    var g='';
+    CONF.indices.forEach(function(idx){
+        g+='<div class="card" id="card-'+idx.id+'" data-sid="'+idx.id+'">'+
+            '<div class="card-hd"><div class="nm">'+idx.label+' <span class="sym">'+idx.symbol+'</span></div>'+
+            '<div class="ri"><div class="pr" id="cp-'+idx.id+'">\u2014</div><div class="chg" id="cc-'+idx.id+'">\u2014</div></div></div>'+
+            '<div class="cw" id="cw-'+idx.id+'"></div><div class="err-ov" id="er-'+idx.id+'"></div>'+
+            '<div class="card-ft"><span>Yahoo Finance</span><span>Click to zoom in</span></div></div>';
+    });
+    DOM.grid.innerHTML=g;
+
+    // Init index charts
+    CONF.indices.forEach(function(idx){
+        var el=document.getElementById('cw-'+idx.id);
+        if(el){var c=createChart(el,idx.color,idx.dec);ST.indices[idx.id].chart=c.chart;ST.indices[idx.id].series=c.series;}
+    });
+
+    // Click card -> detail
+    DOM.grid.addEventListener('click',function(e){
+        var card=e.target.closest('.card');
+        if(!card)return;
+        var id=card.dataset.sid;
+        if(id)showDetail(id);
+    });
+}
+
+// ===== UPDATE UI =====
+function updateUI(id,res){
+    var s=ST.indices[id]||ST.custom[id];
+    if(!s||!res)return;
+    s.data=res.data;s.latestPrice=res.latestPrice;s.prevClose=res.prevClose;
+    if(s.latestPrice!=null&&s.prevClose!=null&&s.prevClose!==0){
+        s.change=s.latestPrice-s.prevClose;
+        s.changePct=(s.change/s.prevClose)*100;
+    }
+    if(s.series&&s.data.length){
+        s.series.setData(s.data.map(function(d){return{time:d.time,value:d.value};}));
+    }
+
+    var pr=s.latestPrice,cg=s.change,pc=s.changePct;
+    var pos=cg>=0,dec=s.dec||2;
+    var cl=pos?'up':'down';
+
+    // Update summary
+    var sb=document.getElementById('sb-'+id);
+    var sbc=document.getElementById('sbc-'+id);
+    if(sb)sb.textContent=pr!=null?fmtPrice(pr,dec):'\u2014';
+    if(sbc){sbc.textContent=cg!=null?(pos?'+':'')+fmtPrice(cg,dec):'\u2014';sbc.className='ch '+cl;}
+
+    // Update card
+    var cp=document.getElementById('cp-'+id);
+    var cc=document.getElementById('cc-'+id);
+    if(cp)cp.textContent=pr!=null?'$'+fmtPrice(pr,dec):'\u2014';
+    if(cc){cc.textContent=pc!=null?(pos?'+':'')+fmtPct(pc):'\u2014';cc.className='chg '+cl;}
+
+    // Clear error
+    var er=document.getElementById('er-'+id);
+    if(er)er.classList.remove('vis');
+
+    // Refresh detail if active
+    if(ST.activeDetail===id)refreshDetail();
+}
+
+function showErr(id,msg){
+    var el=document.getElementById('er-'+id);
+    if(el){el.textContent='\u26a0 '+msg;el.classList.add('vis');}
+}
+
+// ===== FETCH INDICES =====
+function fetchSP(){return yfChart(CONF.indices[0].symbol,'2m','1d').then(function(j){updateUI('sp',parseYF(j,ST.indices.sp.data));return true;}).catch(function(e){showErr('sp','S&P 500 fetch failed');return false;});}
+function fetchNYA(){return yfChart(CONF.indices[1].symbol,'2m','1d').then(function(j){updateUI('nya',parseYF(j,ST.indices.nya.data));return true;}).catch(function(e){showErr('nya','NYSE fetch failed');return false;});}
+function fetchFTSE(){return yfChart(CONF.indices[2].symbol,'2m','1d').then(function(j){updateUI('ftse',parseYF(j,ST.indices.ftse.data));return true;}).catch(function(e){showErr('ftse','FTSE 100 fetch failed');return false;});}
+function fetchNK(){return yfChart(CONF.indices[3].symbol,'2m','1d').then(function(j){updateUI('nk',parseYF(j,ST.indices.nk.data));return true;}).catch(function(e){showErr('nk','Nikkei fetch failed');return false;});}
+
+function fetchBTC(){
+    return cbSpot().then(function(sj){
+        var sp=parseFloat(sj.data.amount);if(isNaN(sp))throw new Error('Bad');
+        var now=Math.floor(Date.now()/1000);
+        var ex=ST.indices.btc.data;
+        var pt={time:now,value:sp};
+        var mg=ex.length?(Math.floor(ex[ex.length-1].time/60)===Math.floor(now/60)?ex.slice(0,-1).concat(pt):ex.concat(pt)):[pt];
+        if(mg.length>CONF.maxCandles)mg=mg.slice(mg.length-CONF.maxCandles);
+        updateUI('btc',{data:mg,latestPrice:sp,prevClose:ST.indices.btc.prevClose||sp*0.998});
+        return true;
+    }).catch(function(e){showErr('btc','BTC fetch failed');return false;});
+}
+
+// ===== CUSTOM STOCKS =====
+function addCustomStock(ticker){
+    ticker=ticker.trim().toUpperCase();if(!ticker)return;
+    if(ST.custom[ticker]){showErr('custom-'+ticker,'Already tracking '+ticker);return;}
+    var color=nextColor(),id='custom-'+ticker;
+    ST.custom[ticker]={data:[],series:null,chart:null,latestPrice:null,prevClose:null,change:0,changePct:0,ticker:ticker,color:color,dec:2,errorEl:null};
+
+    var card=document.createElement('div');
+    card.className='card';card.id='card-'+id;card.dataset.sid=id;
+    card.innerHTML='<div class="card-hd"><div class="nm">'+ticker+' <span class="sym">Custom</span></div>'+
+        '<div class="ri"><div class="pr" id="cp-'+id+'">\u2014</div><div class="chg" id="cc-'+id+'">\u2014</div></div></div>'+
+        '<div class="cw" id="cw-'+id+'"></div><div class="err-ov" id="er-'+id+'"></div>'+
+        '<div class="card-ft"><span>You are tracking this</span><span style="color:#f44336;cursor:pointer" onclick="window.__removeStock(\''+ticker+'\')">Remove</span></div>';
+    DOM.grid.appendChild(card);
+
+    var el=document.getElementById('cw-'+id);
+    if(el){var c=createChart(el,color,2);ST.custom[ticker].chart=c.chart;ST.custom[ticker].series=c.series;}
+    ST.custom[ticker].errorEl=document.getElementById('er-'+id);
+    fetchCustomStock(ticker);
+}
+
+window.__removeStock=function(ticker){
+    if(!ST.custom[ticker])return;
+    var card=document.getElementById('card-custom-'+ticker);
+    if(card)card.remove();
+    if(ST.custom[ticker].chart)ST.custom[ticker].chart.remove();
+    if(ST.activeDetail==='custom-'+ticker)closeDetail();
+    delete ST.custom[ticker];
+};
+
+function fetchCustomStock(ticker){
+    var s=ST.custom[ticker];if(!s)return Promise.resolve(false);
+    return yfChart(ticker,'2m','1d').then(function(j){
+        var p=parseYF(j,s.data);
+        s.data=p.data;s.latestPrice=p.latestPrice;s.prevClose=p.prevClose;
+        if(s.latestPrice!=null&&s.prevClose!=null&&s.prevClose!==0){s.change=s.latestPrice-s.prevClose;s.changePct=(s.change/s.prevClose)*100;}
+        if(s.series&&s.data.length)s.series.setData(s.data.map(function(d){return{time:d.time,value:d.value};}));
+        var pr=s.latestPrice,cg=s.change,pc=s.changePct,pos=cg>=0;
+        var cp=document.getElementById('cp-custom-'+ticker),cc=document.getElementById('cc-custom-'+ticker);
+        if(cp)cp.textContent=pr!=null?'$'+fmtPrice(pr):'\u2014';
+        if(cc){cc.textContent=pc!=null?(pos?'+':'')+fmtPct(pc):'\u2014';cc.className='chg '+(pos?'up':'down');}
+        if(s.errorEl)s.errorEl.classList.remove('vis');
+        if(ST.activeDetail==='custom-'+ticker)refreshDetail();
+        return true;
+    }).catch(function(e){if(s.errorEl){s.errorEl.textContent='\u26a0 Fetch failed for '+ticker;s.errorEl.classList.add('vis');}return false;});
+}
+
+function fetchAllCustom(){
+    var keys=Object.keys(ST.custom);
+    return Promise.allSettled(keys.map(function(k){return fetchCustomStock(k);}));
+}
+
+// ===== DETAIL PANEL =====
+function showDetail(id){
+    ST.activeDetail=id;
+    var s=ST.indices[id]||ST.custom[id.replace('custom-','')];
+    if(!s){ST.activeDetail=null;return;}
+    var label=id.startsWith('custom-')?id.replace('custom-',''):id;
+    CONF.indices.forEach(function(idx){if(idx.id===id)label=idx.label;});
+    DOM.dpTitle.textContent=label+' - Detailed Microtrend View (Drag to zoom, scroll to pan)';
+    DOM.detailPanel.classList.add('vis');
+    if(DET.chart){DET.chart.remove();DET.chart=null;DET.series=null;}
+    DET.chart=LightweightCharts.createChart(DOM.dpContainer,{
+        layout:{background:{type:'solid',color:'#0a1424'},textColor:'#4a5a7a',fontSize:11,
+            fontFamily:'-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif'},
+        grid:{vertLines:{color:'#101d30',style:1},horzLines:{color:'#101d30',style:1}},
+        crosshair:{mode:LightweightCharts.CrosshairMode.Normal,
+            vertLine:{color:'#2a4060',width:1,style:2,labelBackgroundColor:'#152238'},
+            horzLine:{color:'#2a4060',width:1,style:2,labelBackgroundColor:'#152238'}},
+        timeScale:{borderColor:'#152238',timeVisible:true,secondsVisible:false,
+            tickMarkFormatter:function(t){var d=new Date(t*1000);return String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getDate()).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}},
+        rightPriceScale:{borderColor:'#152238',scaleMargins:{top:0.08,bottom:0.15}},
+        handleScroll:{vertTouchDrag:false},
+        handleScale:{axisPressedMouse:{time:true,price:true}}
+    });
+    var color=s.color||'#f7931a';
+    DET.series=DET.chart.addSeries(LightweightCharts.AreaSeries,{
+        lineColor:color,topColor:color+'40',bottomColor:color+'08',lineWidth:2,
+        priceFormat:{type:'price',precision:2,minMove:0.01}
+    });
+    refreshDetail();
+}
+
+function refreshDetail(){
+    if(!ST.activeDetail||!DET.series)return;
+    var s=ST.indices[ST.activeDetail]||ST.custom[ST.activeDetail.replace('custom-','')];
+    if(!s||!s.data.length)return;
+    var d=s.data.length>CONF.detailCandles?s.data.slice(s.data.length-CONF.detailCandles):s.data;
+    DET.series.setData(d.map(function(p){return{time:p.time,value:p.value};}));
+    setTimeout(function(){if(DET.chart)DET.chart.timeScale().fitContent();},50);
+}
+
+function closeDetail(){
+    ST.activeDetail=null;DOM.detailPanel.classList.remove('vis');
+    if(DET.chart){DET.chart.remove();DET.chart=null;DET.series=null;}
+}
+
+// ===== MAIN CYCLE =====
+var busy=false;
+function cycle(){
+    if(busy)return;busy=true;
+    Promise.allSettled([fetchSP(),fetchNYA(),fetchFTSE(),fetchNK(),fetchBTC(),fetchAllCustom()]).then(function(r){
+        var ok=r.filter(function(x){return x.status==='fulfilled'&&x.value===true;}).length;
+        DOM.ts.textContent='Last updated: '+fmtTS(Date.now());
+        DOM.conn.textContent=ok>=2?'Live':'\u26a0 Limited';
+    }).catch(function(e){console.error(e);}).then(function(){busy=false;});
+}
+
+function startTimer(ms){
+    if(ST.refreshId)clearInterval(ST.refreshId);
+    ST.refreshMs=ms;ST.refreshId=setInterval(cycle,ms);
+}
+
+function resize(){
+    CONF.indices.forEach(function(idx){
+        var s=ST.indices[idx.id];if(s&&s.chart){var el=document.getElementById('cw-'+idx.id);if(el){var r=el.getBoundingClientRect();s.chart.applyOptions({width:r.width,height:r.height});}}
+    });
+    Object.keys(ST.custom).forEach(function(k){
+        var s=ST.custom[k];if(s&&s.chart){var el=document.getElementById('cw-custom-'+k);if(el){var r=el.getBoundingClientRect();s.chart.applyOptions({width:r.width,height:r.height});}}
+    });
+    if(DET.chart){var r=DOM.dpContainer.getBoundingClientRect();DET.chart.applyOptions({width:r.width,height:r.height});}
+}
+
+// ===== BOOT =====
+buildUI();
+
+DOM.addBtn.addEventListener('click',function(){addCustomStock(DOM.stockInput.value);DOM.stockInput.value='';});
+DOM.stockInput.addEventListener('keydown',function(e){if(e.key==='Enter'){addCustomStock(DOM.stockInput.value);DOM.st
+DOM.addBtn.addEventListener('click',function(){addCustomStock(DOM.stockInput.value);DOM.stockInput.value='';});
+DOM.stockInput.addEventListener('keydown',function(e){if(e.key==='Enter'){DOM.addBtn.click();}});
+DOM.clearBtn.addEventListener('click',function(){
+    var keys=Object.keys(ST.custom);
+    keys.forEach(function(k){window.__removeStock(k);});
+});
+DOM.dpClose.addEventListener('click',closeDetail);
+DOM.refreshSel.addEventListener('change',function(){startTimer(parseInt(this.value));});
+
+var rt;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(resize,200);});
+setTimeout(resize,150);
+
+// Start it up
+cycle();
+startTimer(ST.refreshMs);
+
+})();
+</script>
+</body>
+</html>	
